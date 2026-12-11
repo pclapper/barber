@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>صفحة الموظفين</title>
+<style>
+  :root { color-scheme:light dark; --line:#8884; }
+  body { font-family:system-ui, sans-serif; max-width:34rem; margin:0 auto; padding:1rem; line-height:1.6; }
+  input, button { font:inherit; padding:.6rem; border:1px solid var(--line); border-radius:6px; }
+  input { display:block; width:100%; box-sizing:border-box; margin-bottom:.6rem; }
+  article { border:1px solid var(--line); border-radius:8px; padding:.8rem 1rem; margin-bottom:.6rem; }
+  article p { margin:0; }
+  a { color:inherit; margin-inline-end:1rem; }
+</style>
+</head>
+<body>
+<h1>مواعيد الصالون</h1>
+<form id="login">
+  <input id="email" type="email" placeholder="الإيميل" required dir="ltr">
+  <input id="pass" type="password" placeholder="كلمة السر" required dir="ltr">
+  <button>دخول</button>
+</form>
+<p id="msg" role="alert"></p>
+<div id="panel" hidden>
+  <button id="refresh">تحديث</button> <button id="out">خروج</button>
+  <div id="list"></div>
+</div>
+<script>
+const DB_URL = "https://xfiyvbpcwnbpbarbhkbq.supabase.co";
+const DB_KEY = "sb_publishable_LqB9FL2nTqVu8FzBgZuwow_n7ZRfSEY";   // public key: the database rules do the protecting
+const barbers = ["عمر", "سامي", "يوسف"];
+const $ = id => document.getElementById(id);
+let token = "";
+
+const api = (path, options = {}) => fetch(DB_URL + path, {
+  ...options,
+  headers:{ apikey:DB_KEY, "Content-Type":"application/json", ...(token && { Authorization:`Bearer ${token}` }), ...options.headers }
+});
+
+// Customers type these values, so add them as text, never as HTML
+function add(parent, tag, content) {
+  const el = document.createElement(tag);
+  el.textContent = content;
+  parent.append(el);
+  return el;
+}
+
+function logout(message = "") {
+  token = "";
+  $("list").replaceChildren();
+  $("panel").hidden = true;
+  $("login").hidden = false;
+  $("msg").textContent = message;
+}
+
+async function load() {
+  if (!token) return;
+  const today = new Date().toLocaleDateString("en-CA", { timeZone:"Asia/Amman" });
+  try {
+    const res = await api(`/rest/v1/bookings?select=*&day=gte.${today}&order=day,hour`);
+    if (res.status === 401) return logout("انتهت الجلسة، ادخل مرة ثانية.");
+    if (!res.ok) throw new Error();
+    const rows = await res.json();
+    $("list").replaceChildren();
+    $("msg").textContent = rows.length ? "" : "لا يوجد مواعيد قادمة.";
+    let day = "";
+    for (const b of rows) {
+      if (b.day !== day) add($("list"), "h2", day = b.day);
+      const card = add($("list"), "article", "");
+      add(card, "strong", `${b.hour}:00 - ${b.name}`);
+      add(card, "p", `${b.services} | الحلاق: ${barbers[b.barber]}`);
+      if (b.note) add(card, "p", b.note);
+      add(card, "a", "اتصال").href = `tel:${b.phone}`;
+      add(card, "button", "إلغاء").onclick = async () => {
+        if (!confirm(`إلغاء موعد ${b.name}؟`)) return;
+        const r = await api(`/rest/v1/bookings?id=eq.${b.id}`, { method:"DELETE" });
+        if (r.ok) load(); else $("msg").textContent = "ما انلغى الموعد.";
+      };
+    }
+  } catch { $("msg").textContent = "تعذر التحميل."; }
+}
+
+$("login").onsubmit = async e => {
+  e.preventDefault();
+  try {
+    const res = await api("/auth/v1/token?grant_type=password", {
+      method:"POST", body:JSON.stringify({ email:$("email").value, password:$("pass").value })
+    });
+    if (!res.ok) throw new Error();
+    token = (await res.json()).access_token;   // kept in memory only
+    $("pass").value = "";
+    $("login").hidden = true;
+    $("panel").hidden = false;
+    load();
+  } catch { $("msg").textContent = "الإيميل أو كلمة السر غلط."; }
+};
+$("refresh").onclick = load;
+$("out").onclick = () => logout();
+setInterval(load, 60000);
+</script>
+</body>
+</html>
