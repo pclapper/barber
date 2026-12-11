@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sharp Line Barber</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Reem+Kufi:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root { color-scheme:light; --bg:#f6f7f6; --card:#fff; --text:#17211f; --muted:#5d6b67; --line:#dde3e1; --brand:#12352f; --gold:#b8924a; --red:#b3343b; }
+  :root[data-theme="dark"] { color-scheme:dark; --bg:#101715; --card:#18221f; --text:#edf1ef; --muted:#9dada8; --line:#2c3a36; --red:#ee757b; }
+  * { box-sizing:border-box; margin:0; }
+  body { background:var(--bg); color:var(--text); font:400 .95rem/1.6 "IBM Plex Sans Arabic", system-ui, sans-serif; }
+  h1, h2 { font-family:"Reem Kufi", system-ui, sans-serif; line-height:1.2; }
+  header { background:var(--brand); color:#fff; border-bottom:4px solid var(--gold); padding:1.25rem 1.25rem 3.5rem; }
+  .wrap { max-width:66rem; margin:0 auto; }
+  .tools { display:flex; justify-content:flex-end; gap:.5rem; margin-bottom:3rem; }
+  header button { background:transparent; color:#fff; border-color:#ffffff40; }
+  h1 { font-size:clamp(2.5rem,8vw,4.25rem); }
+  header p { color:#ffffffc0; margin-top:.5rem; }
+  #status { display:inline-block; margin-top:1rem; border:1px solid var(--gold); border-radius:99px; padding:.15rem .9rem; color:#fff; font-weight:500; }
+  main { max-width:68.5rem; margin:0 auto; padding:2rem 1.25rem 11rem; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:1.5rem; margin-bottom:1rem; }
+  h2 { font-size:1.25rem; margin-bottom:1rem; }
+  button, input, textarea { font:inherit; color:var(--text); background:var(--card); border:1px solid var(--line); border-radius:8px; padding:.65rem .85rem; }
+  button { cursor:pointer; transition:border-color .15s, background .15s; }
+  button:hover:enabled { border-color:var(--gold); }
+  :focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+  button[aria-pressed="true"] { background:var(--brand); border-color:var(--brand); color:#fff; box-shadow:inset 0 -3px var(--gold); }
+  button:disabled { opacity:.35; cursor:not-allowed; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(6.5rem,1fr)); gap:.5rem; }
+  .services { grid-template-columns:repeat(auto-fill,minmax(15rem,1fr)); }
+  .services button { text-align:start; padding:.9rem 1rem; font-weight:600; }
+  small { display:block; font-weight:400; opacity:.75; }
+  input, textarea { width:100%; margin-bottom:.6rem; background:var(--bg); }
+  address { font-style:normal; color:var(--muted); padding:1rem .25rem; }
+  #bar { position:fixed; inset:auto 0 0; background:var(--card); border-top:1px solid var(--line); padding:.9rem 1.25rem; box-shadow:0 -6px 24px #0000001a; }
+  #summary { display:none; }
+  #total { display:block; font:700 1.4rem "Reem Kufi", system-ui, sans-serif; margin-bottom:.4rem; }
+  #send { width:100%; background:var(--gold); border-color:var(--gold); color:#17211f; font-weight:600; }
+  #done a, #call { display:inline-block; margin-inline-end:1rem; color:inherit; font-weight:600; }
+  #error { color:var(--red); font-size:.85rem; }
+  @media (min-width:56rem) {
+    main { display:grid; grid-template-columns:1fr 20rem; gap:1.25rem; align-items:start; padding-bottom:3rem; }
+    #bar { position:sticky; inset:auto; top:1rem; border:1px solid var(--line); border-radius:14px; padding:1.5rem; }
+    #summary { display:block; list-style:none; padding:0; margin-bottom:1rem; color:var(--muted); }
+    #summary li { padding:.4rem 0; border-bottom:1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="tools"><button id="theme" aria-label="Light or dark">◐</button><button id="lang">العربية</button></div>
+  <h1 data-t="name"></h1>
+  <p data-t="tag"></p>
+  <strong id="status"></strong>
+</div></header>
+<main>
+  <div>
+    <section><h2 data-t="services"></h2><div id="services" class="grid services"></div></section>
+    <section><h2 data-t="barber"></h2><div id="barbers" class="grid"></div></section>
+    <section><h2 data-t="day"></h2><div id="days" class="grid"></div></section>
+    <section><h2 data-t="time"></h2><div id="times" class="grid"></div></section>
+    <section><h2 data-t="details"></h2>
+      <input id="who" maxlength="60" autocomplete="name">
+      <input id="phone" type="tel" inputmode="numeric" maxlength="10" placeholder="07XXXXXXXX" dir="ltr">
+      <textarea id="note" maxlength="200" rows="2"></textarea>
+    </section>
+    <address><strong data-t="find"></strong><p data-t="address"></p><p data-t="hours"></p><a id="call" data-t="call"></a></address>
+  </div>
+  <aside id="bar">
+    <ul id="summary"></ul>
+    <strong id="total"></strong>
+    <button id="send" data-t="send"></button>
+    <p id="error" role="alert"></p>
+    <div id="done" hidden><p data-t="done"></p><a id="wa" data-t="wa" target="_blank" rel="noopener"></a><a id="cal" data-t="cal" download="booking.ics"></a></div>
+  </aside>
+</main>
+<script>
+// SHOP DATA: edit this part
+const PHONE = "962700000000", OPEN = 10, CLOSE = 22, CLOSED_DAY = 5;
+const DB_URL = "https://xfiyvbpcwnbpbarbhkbq.supabase.co";   // Supabase project URL (empty = WhatsApp only)
+const DB_KEY = "sb_publishable_LqB9FL2nTqVu8FzBgZuwow_n7ZRfSEY";   // public key only, never the secret one
+const services = [   // [English, Arabic, price in JD, minutes]
+  ["Haircut","قص شعر",5,30], ["Beard trim","تهذيب اللحية",3,15], ["Kids haircut","قص للأطفال",4,25],
+  ["Hot towel shave","حلاقة بالمنشفة",4,25], ["Hair wash","غسل الشعر",2,10], ["Styling","تصفيف",3,15],
+  ["Face mask","ماسك للوجه",5,20], ["Hair color","صبغ الشعر",12,45]
+];
+const barbers = [["Omar","عمر"], ["Sami","سامي"], ["Yousef","يوسف"]];
+const text = {
+  en:{ name:"Sharp Line Barber", tag:"Clean cuts and neat beards in Amman.", services:"Services", barber:"Barber", day:"Day", time:"Time",
+    details:"Your details", find:"Find us", address:"Your street name, Amman", hours:"Saturday to Thursday, 10 am to 10 pm", send:"Book",
+    who:"Your name", note:"Notes (optional)", open:"Open now", closed:"Closed now", jd:"JD", min:"min",
+    missing:"Pick a service, day and time, then add your name and phone.", long:"One booking is 60 minutes at most. Remove a service.",
+    limit:"This phone already has a booking that day.", done:"Almost done. Send it on WhatsApp to confirm.", wa:"Send on WhatsApp", cal:"Add to calendar", call:"Call the shop", taken:"That time is already booked.", fail:"Could not save. Try again." },
+  ar:{ name:"صالون الخط الحاد", tag:"قصّات مرتبة ولحى أنيقة في عمّان.", services:"الخدمات", barber:"الحلاق", day:"اليوم", time:"الوقت",
+    details:"بياناتك", find:"موقعنا", address:"اسم الشارع، عمّان", hours:"من السبت إلى الخميس، 10 صباحاً حتى 10 مساءً", send:"احجز",
+    who:"اسمك", note:"ملاحظات (اختياري)", open:"مفتوح الآن", closed:"مغلق الآن", jd:"د.أ", min:"دقيقة",
+    missing:"اختر الخدمة واليوم والوقت ثم أدخل اسمك ورقمك.", long:"مدة الحجز 60 دقيقة كحد أقصى. احذف خدمة.",
+    limit:"يوجد حجز بهذا الرقم في نفس اليوم.", done:"بقي خطوة. أرسل الحجز على واتساب للتأكيد.", wa:"أرسل على واتساب", cal:"أضف إلى التقويم", call:"اتصل بالصالون", taken:"هذا الوقت محجوز.", fail:"تعذر الحفظ. حاول مرة أخرى." }
+};
+
+let lang = "en", barber = 0, day = "", hour = null, taken = [];
+const picked = new Set();
+const $ = id => document.getElementById(id);
+const ammanNow = () => new Date(new Date().toLocaleString("en-US", { timeZone:"Asia/Amman" }));
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const chip = (kind, value, on, label, off) =>
+  `<button data-kind="${kind}" data-value="${value}" aria-pressed="${on}" ${off ? "disabled" : ""}>${label}</button>`;
+
+// Redraw everything from the current choices
+function render() {
+  const focus = document.activeElement?.dataset;
+  const t = text[lang], n = lang === "en" ? 0 : 1, now = ammanNow();
+  document.documentElement.lang = lang;
+  document.documentElement.dir = n ? "rtl" : "ltr";
+  document.querySelectorAll("[data-t]").forEach(el => el.textContent = t[el.dataset.t]);
+  $("lang").textContent = n ? "English" : "العربية";
+  $("who").placeholder = t.who;
+  $("note").placeholder = t.note;
+  $("status").textContent = now.getDay() !== CLOSED_DAY && now.getHours() >= OPEN && now.getHours() < CLOSE ? t.open : t.closed;
+  $("services").innerHTML = services.map((s,i) =>
+    chip("service", i, picked.has(i), `${s[n]}<small>${s[2]} ${t.jd}, ${s[3]} ${t.min}</small>`)).join("");
+  $("barbers").innerHTML = barbers.map((b,i) => chip("barber", i, i === barber, b[n])).join("");
+  $("days").innerHTML = [...Array(8)].map((_,i) => {
+    const d = ammanNow(); d.setDate(d.getDate() + i);
+    const label = d.toLocaleDateString(n ? "ar-JO" : "en-GB", { weekday:"short", day:"numeric", month:"short" });
+    return chip("day", iso(d), iso(d) === day, label, d.getDay() === CLOSED_DAY);
+  }).join("");
+  $("times").innerHTML = [...Array(CLOSE - OPEN)].map((_,i) => {
+    const h = OPEN + i;
+    const past = day === iso(now) && h <= now.getHours();
+    return chip("hour", h, h === hour, `${h}:00`, past || taken.includes(h));
+  }).join("");
+  const chosen = [...picked].map(i => services[i]);
+  $("summary").innerHTML = [...chosen.map(s => s[n]), barbers[barber][n], day, hour === null ? "" : `${hour}:00`]
+    .filter(Boolean).map(x => `<li>${x}</li>`).join("");
+  $("total").textContent = `${chosen.reduce((a,s) => a + s[2], 0)} ${t.jd}, ${chosen.reduce((a,s) => a + s[3], 0)} ${t.min}`;
+  if (focus?.kind) document.querySelector(`[data-kind="${focus.kind}"][data-value="${focus.value}"]`)?.focus();
+}
+
+// Ask the database which hours are booked for this barber and day
+async function loadTaken() {
+  taken = [];
+  if (DB_URL && day) {
+    const asked = day + barber;
+    try {
+      const res = await fetch(`${DB_URL}/rest/v1/taken?select=hour&day=eq.${day}&barber=eq.${barber}`, { headers:{ apikey:DB_KEY } });
+      if (res.ok) {
+        const rows = await res.json();
+        if (asked === day + barber) taken = rows.map(r => r.hour);
+      }
+    } catch { /* the database still blocks doubles on save */ }
+  }
+  if (taken.includes(hour)) hour = null;
+  render();
+}
+
+// One click handler for every choice button
+document.querySelector("main").addEventListener("click", e => {
+  const b = e.target.closest("button[data-kind]");
+  if (!b) return;
+  const { kind, value } = b.dataset;
+  $("error").textContent = "";
+  if (kind === "service") picked.has(+value) ? picked.delete(+value) : picked.add(+value);
+  if (kind === "hour") hour = +value;
+  if (kind === "barber") { barber = +value; hour = null; }
+  if (kind === "day") { day = value; hour = null; }
+  $("done").hidden = true;
+  render();
+  if (kind === "barber" || kind === "day") loadTaken();
+});
+$("lang").onclick = () => { lang = lang === "en" ? "ar" : "en"; $("error").textContent = ""; render(); };
+$("theme").onclick = () => {
+  const root = document.documentElement;
+  root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+};
+if (matchMedia("(prefers-color-scheme: dark)").matches) document.documentElement.dataset.theme = "dark";
+
+$("send").onclick = async () => {
+  const t = text[lang];
+  const name = $("who").value.trim(), phone = $("phone").value.replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/[\s-]/g, ""), note = $("note").value.trim();
+  const today = iso(ammanNow());   // the page may have been open for hours
+  const late = day < today || (day === today && hour <= ammanNow().getHours());
+  if (!picked.size || !day || hour === null || late || !name || !/^07\d{8}$/.test(phone)) {
+    $("error").textContent = t.missing; return;
+  }
+  if ([...picked].reduce((a,i) => a + services[i][3], 0) > 60) { $("error").textContent = t.long; return; }
+  $("error").textContent = "";
+  $("done").hidden = true;
+  const list = [...picked].map(i => services[i][0]).join(", ");
+  $("send").disabled = true;
+  let problem = "";
+  if (DB_URL) {
+    try {
+      const res = await fetch(`${DB_URL}/rest/v1/bookings`, {
+        method:"POST",
+        headers:{ apikey:DB_KEY, "Content-Type":"application/json", Prefer:"return=minimal" },
+        body:JSON.stringify({ name, phone, note, barber, day, hour, services:list })
+      });
+      if (res.status === 409) problem = (await res.text()).includes("one_per_day") ? "limit" : "taken";
+      else if (!res.ok) problem = "fail";
+    } catch { problem = "fail"; }
+  }
+  $("send").disabled = false;
+  if (problem) { await loadTaken(); $("error").textContent = t[problem]; return; }
+  const message = [name, phone, barbers[barber][0], list, `${day} ${hour}:00`, note].filter(Boolean).join("\n");
+  $("wa").href = `https://wa.me/${PHONE}?text=${encodeURIComponent(message)}`;
+  const [y,m,d] = day.split("-").map(Number);
+  const stamp = h => new Date(Date.UTC(y, m-1, d, h-3)).toISOString().replace(/[-:]|\.\d{3}/g, "");   // Amman is UTC+3
+  $("cal").href = "data:text/calendar;charset=utf-8," + encodeURIComponent(["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//SharpLine//EN",
+    "BEGIN:VEVENT",`UID:${Date.now()}@sharpline`,`DTSTAMP:${stamp(hour)}`,`DTSTART:${stamp(hour)}`,`DTEND:${stamp(hour+1)}`,
+    "SUMMARY:Sharp Line Barber","END:VEVENT","END:VCALENDAR"].join("\r\n"));
+  $("done").hidden = false;
+  if (DB_URL) { taken.push(hour); hour = null; render(); }
+  try { localStorage.setItem("client", JSON.stringify([name, phone])); } catch {}
+};
+try {
+  const [name, phone] = JSON.parse(localStorage.getItem("client")) || [];
+  $("who").value = name || ""; $("phone").value = phone || "";
+} catch {}
+$("call").href = `tel:+${PHONE}`;
+setInterval(render, 60000);   // keeps open/closed and past hours up to date
+render();
+</script>
+</body>
+</html>
